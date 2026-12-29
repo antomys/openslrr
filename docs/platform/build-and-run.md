@@ -39,7 +39,8 @@ characters for compilation, setup, launch and save reload.
 ## Branch helper
 
 `scripts/build-run-branch.ps1 -Branch <name> -GameRoot <path>` builds and
-launches a branch of `antomys/openslrr` on Windows. The helper modifies
+launches a branch of `antomys/openslrr` on Windows. It builds in `build`
+on x64 or `build-arm64` on ARM64. The helper modifies
 its game folder in place. For a separate copy with sorted game classes use
 the setup procedure above.
 
@@ -48,11 +49,11 @@ be permitted by your organization. The helper prints the fetched branch commit
 before building and the exact executable path/commit before launch; check those
 messages to confirm which revision is running. Replace `main` with the desired branch and
 the path with your SLRR 2.2.1 MWM installation. The helper fetches the latest branch tip on every run and checks it out in a separate checkout under
-`%LOCALAPPDATA%\OpenSLRR-branch-builds\antomys`, builds Release, applies every payload
-folder from that checkout's `patch/` to `GameRoot`, verifies copied file hashes,
-and launches it. This installs the branch's compiled game scripts/UI and assets,
-not just the engine. Top-level patch documentation is not copied. Existing files
-are backed up before deployment under `<Workspace>/patch-backups/<unique-id>/`,
+`%LOCALAPPDATA%\OpenSLRR-branch-builds\antomys`, builds Release, applies the payload
+folders and top-level RPK files from `patch/` to `GameRoot`, verifies copied file hashes,
+and launches the game. This installs the branch's compiled game scripts, UI
+and assets. Top-level documentation stays in the checkout. The helper backs up
+existing files before deployment under `<Workspace>/patch-backups/<unique-id>/`,
 with a manifest recording the commit and newly added files. Backups must remain
 outside `GameRoot` so old classes cannot shadow the new ones. A failed deployment
 stops launch; it may leave a partially applied patch (use the backup to restore).
@@ -76,8 +77,8 @@ use separate copies if running branches concurrently or to protect existing save
 
 The engine decodes the original Cinepak AVI movies and mixes their PCM
 audio with SDL3_mixer on all desktop targets. The optional VLC and system
-codec paths are Windows-specific. Use VLC 3.x x64 for H.264/AAC mod videos
-on Windows.
+codec paths are Windows-specific. A LibVLC 3 installation for H.264/AAC mod
+videos must have the same CPU architecture as the engine.
 
 ## Dependencies
 
@@ -125,12 +126,13 @@ fork's `openslrr` branch, push it, and update `SLRR_BGFX_COMMIT`.
 ## Regression tests
 
 The [workflow](../../.github/workflows/ci.yml) builds the host, compiler,
-Physics Lab and CTest suite for Windows x64, Linux x64 and ARM64, and
-macOS. The universal macOS build runs tests on an Intel runner and checks
+Physics Lab and CTest suite for Windows, Linux and macOS on x64 and
+ARM64. The universal macOS build runs tests on an Intel runner and checks
 that each installed executable contains both Apple Silicon and Intel code.
 CI signs both slices ad hoc and verifies the signatures. On Windows the
-workflow enables the graphics tests when the runner includes the SwiftShader
-Vulkan driver and loader. The loader is placed beside the test binaries
+workflow checks the build tools, installs a synthetic patch and runs the
+graphics tests when the runner includes a matching SwiftShader Vulkan
+driver and loader. The loader is placed beside the test binaries
 because bx excludes PATH from its Windows DLL search. CI checks the staged
 package for accidental inclusion of the test driver. Tests set
 `SLRR_NO_DIALOGS=1` to route driver and classpath errors to the log without
@@ -140,6 +142,12 @@ the Vulkan tests and a windowed game boot under Xvfb and headless Weston
 with Mesa. Both Linux CPU architectures build in an Ubuntu 22.04 container
 so the packages run on distributions that still provide glibc 2.35.
 The engine artifacts contain no retail data or patch payload.
+
+The installed engine check prints two checksums in CI. To compare builds
+of the same revision, run `cmake -DREPORT_FORMATS=ON -P check_engine.cmake`
+in each extracted package. One checksum covers the synthetic class names
+and bytecode, the other covers the save loaded by a second process. These
+checksums exclude temporary paths and file timestamps.
 
 For work with a private installation, `cmake --build build --config Release
 --target game_test_programs --parallel 3` builds the additional integration
